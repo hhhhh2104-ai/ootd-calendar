@@ -46,7 +46,10 @@ export default function App() {
 
   return (
     <div className="app">
-      {!s.connected && !s.demo && <ConnectBanner />}
+      {/* 구글 로그인은 1시간마다 만료된다. 평소에는 저장된 기록·사진으로 보여주고,
+          연결이 꼭 필요할 때(아직 안 받은 사진을 불러올 때)만 띠를 띄운다.
+          사진 올리기·삭제 등은 버튼을 누를 때 자동으로 다시 연결한다. */}
+      {!s.connected && !s.demo && s.photoAuthNeeded && <ConnectBanner />}
       {screen}
       <BottomNav active={route.name} />
       <AddSheet />

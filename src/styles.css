@@ -133,7 +133,7 @@ a {
 
 .cell {
   position: relative;
-  aspect-ratio: 5 / 8;
+  aspect-ratio: 5 / 9;
   display: grid;
   place-items: center;
   font-size: 19px;

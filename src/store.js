@@ -27,6 +27,7 @@ let state = {
   toast: null,
   addSheet: null,
   exitPrompt: false,
+  photoAuthNeeded: false, // 아직 폰에 없는 사진을 불러오려는데 연결이 끊겨 있음
   holidays: cachedHolidays(), // { 'YYYY-MM-DD': '설날' }
 };
 const listeners = new Set();
@@ -122,7 +123,13 @@ function noteAuthError(e) {
 // ----- 저장소 -----
 
 let backend = null;
-setPhotoLoader((id) => (backend ? backend.downloadPhoto(id) : Promise.reject(new AuthError('need_auth'))));
+setPhotoLoader((id) => {
+  const p = backend ? backend.downloadPhoto(id) : Promise.reject(new AuthError('need_auth'));
+  return p.catch((e) => {
+    if (e instanceof AuthError && !state.photoAuthNeeded) setState({ photoAuthNeeded: true, connected: false });
+    throw e;
+  });
+});
 
 function readCachedData() {
   try {
@@ -144,7 +151,7 @@ async function syncFromBackend() {
   await backend.init();
   const data = normalizeData(await backend.loadData());
   writeCachedData(data);
-  setState({ phase: 'ready', data, connected: true, error: null });
+  setState({ phase: 'ready', data, connected: true, error: null, photoAuthNeeded: false });
   tidyPhotoFolder();
 }
 
