@@ -49,11 +49,9 @@ export default function App() {
 
   return (
     <div className="app">
-      {/* 구글 로그인은 1시간마다 만료된다. 앱을 연 뒤 처음 화면을 누를 때 자동으로 다시 연결하고,
-          그게 실패했거나 아직 안 받은 사진을 불러와야 할 때만 달력 위에 띠를 띄운다. */}
-      {!s.connected && !s.demo && (s.photoAuthNeeded || s.connectFailed) && route.name === 'calendar' && (
-        <ConnectBanner />
-      )}
+      {/* 구글 로그인은 1시간마다 만료된다. 앱을 연 뒤 처음 화면을 누르면 자동으로 다시 연결하고,
+          연결 버튼은 메인 달력 위쪽 한곳에만 둔다. */}
+      {!s.demo && (!s.connected || !s.calendarOk) && route.name === 'calendar' && <ConnectBanner />}
       {screen}
       <BottomNav active={route.name} />
       <AddSheet />

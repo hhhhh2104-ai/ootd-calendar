@@ -6,7 +6,6 @@ import {
   useStore,
   loadDayEvents,
   visibleEvents,
-  connectCalendar,
   hideEvent,
   setWeight,
   requireConnection,
@@ -72,7 +71,7 @@ function EventRow({ event, date }) {
 }
 
 function EventsPanel({ date }) {
-  const { data, connected } = useStore();
+  const { data, connected, calendarOk } = useStore();
   const [st, setSt] = useState({ status: 'loading', events: [] });
 
   const load = async (fresh = false) => {
@@ -92,22 +91,11 @@ function EventsPanel({ date }) {
   // 자동 연결이 끝나면(connected 가 바뀌면) 다시 불러온다
   useEffect(() => {
     load();
-  }, [date, connected]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const connectNow = async () => {
-    if (await connectCalendar()) load(true);
-  };
+  }, [date, connected, calendarOk]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (st.status === 'loading') return <p className="fold-muted">불러오는 중…</p>;
   if (st.status === 'need_calendar') {
-    return (
-      <div className="fold-connect">
-        <p className="fold-muted">구글 캘린더를 읽으려면 권한이 필요해요.</p>
-        <button className="text-btn" onClick={connectNow}>
-          캘린더 연결
-        </button>
-      </div>
-    );
+    return <p className="fold-muted">구글 연결이 필요해요. 메인 달력 위쪽의 [다시 연결]을 눌러 주세요.</p>;
   }
   if (st.status === 'error') return <p className="fold-muted">{st.message}</p>;
   const list = visibleEvents(st.events, data);

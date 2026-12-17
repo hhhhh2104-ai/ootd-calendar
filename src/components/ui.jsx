@@ -103,11 +103,12 @@ export function ExitDialog() {
   );
 }
 
+// 메인 달력 위쪽의 연결 버튼 (드라이브·캘린더 연결을 여기 한곳에서)
 export function ConnectBanner() {
-  const { connecting } = useStore();
+  const { connecting, connected } = useStore();
   return (
     <div className="connect-banner">
-      <span>구글 연결이 끊겼어요</span>
+      <span>{connected ? '구글 캘린더 연결이 필요해요' : '구글 연결이 끊겼어요'}</span>
       <button onClick={() => connect()} disabled={connecting}>
         {connecting ? '연결 중…' : '다시 연결'}
       </button>

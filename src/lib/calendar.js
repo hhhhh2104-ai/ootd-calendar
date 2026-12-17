@@ -39,19 +39,21 @@ async function calendarFetch(params) {
   return res.json();
 }
 
-// 제목·장소·메모에 검색어가 들어간 일정 (전체 기간, 최근 것부터). 결과: [{ id, title, date }]
-export async function searchEvents(query, untilDate) {
+// 전체 기간의 일정 제목 목록 (최근 것부터). 결과: [{ id, title, date }]
+// 구글 캘린더 검색은 단어가 통째로 맞아야 찾아서("불당"으로는 "불당동"을 못 찾음),
+// 제목을 모두 받아 와서 앱에서 글자 일부로 찾는다.
+export async function fetchAllEventTitles(untilDate) {
   const out = [];
   let pageToken = '';
-  for (let page = 0; page < 4; page++) {
+  for (let page = 0; page < 40; page++) {
     const j = await calendarFetch({
-      q: query,
       timeMin: '2010-01-01T00:00:00+09:00',
       timeMax: `${untilDate}T00:00:00+09:00`,
       singleEvents: 'true',
       orderBy: 'startTime',
-      maxResults: '250',
+      maxResults: '2500',
       timeZone: 'Asia/Seoul',
+      fields: 'nextPageToken,items(id,summary,status,start)',
       ...(pageToken ? { pageToken } : {}),
     });
     for (const e of j.items || []) {

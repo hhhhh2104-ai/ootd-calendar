@@ -10,7 +10,7 @@ import { fetchWeather, FORECAST_DAYS_AHEAD } from './lib/weather.js';
 import { todayStr, daysBetween, addDays } from './lib/dates.js';
 import { cachedHolidays, needsRefresh, refreshHolidays } from './lib/holidays.js';
 import { hasCalendarAccess } from './lib/google-auth.js';
-import { fetchDayEvents, searchEvents as searchCalendarEvents, CalendarError } from './lib/calendar.js';
+import { fetchDayEvents, fetchAllEventTitles, CalendarError } from './lib/calendar.js';
 import { isExcludedTitle } from './lib/event-filter.js';
 import { parseSamsungWeightCsv, mergeWeights } from './lib/weights.js';
 
@@ -29,6 +29,7 @@ let state = {
   exitPrompt: false,
   photoAuthNeeded: false, // 아직 폰에 없는 사진을 불러오려는데 연결이 끊겨 있음
   connectFailed: false, // 자동 연결(또는 버튼 연결)에 실패함
+  calendarOk: false, // 구글 캘린더 읽기 권한이 있는 로그인 상태
   holidays: cachedHolidays(), // { 'YYYY-MM-DD': '설날' }
 };
 const listeners = new Set();
@@ -118,7 +119,7 @@ export function friendlyError(e) {
 }
 
 function noteAuthError(e) {
-  if (e instanceof AuthError && e.code === 'need_auth') setState({ connected: false });
+  if (e instanceof AuthError && e.code === 'need_auth') setState({ connected: false, calendarOk: false });
 }
 
 // ----- 저장소 -----
@@ -152,7 +153,14 @@ async function syncFromBackend() {
   await backend.init();
   const data = normalizeData(await backend.loadData());
   writeCachedData(data);
-  setState({ phase: 'ready', data, connected: true, error: null, photoAuthNeeded: false });
+  setState({
+    phase: 'ready',
+    data,
+    connected: true,
+    error: null,
+    photoAuthNeeded: false,
+    calendarOk: state.demo || hasCalendarAccess(),
+  });
   tidyPhotoFolder();
 }
 
@@ -188,7 +196,7 @@ export async function startApp() {
   preloadGis().catch(() => {});
   const cached = readCachedData();
   if (getValidToken()) {
-    if (cached) setState({ phase: 'ready', data: cached, connected: true });
+    if (cached) setState({ phase: 'ready', data: cached, connected: true, calendarOk: hasCalendarAccess() });
     try {
       await syncFromBackend();
     } catch (e) {
@@ -508,8 +516,20 @@ export async function searchCalendar(query) {
       .concat([{ id: 'demo-old', title: `작년 ${q}`, date: '2025-12-12' }]);
   }
   if (!hasCalendarAccess()) throw new AuthError('need_calendar');
-  return searchCalendarEvents(q, addDays(todayStr(), 366));
+  if (!allEvents || Date.now() - allEvents.at > ALL_EVENTS_MS) {
+    allEvents = { at: Date.now(), list: await fetchAllEventTitles(addDays(todayStr(), 366)) };
+  }
+  // 띄어쓰기는 무시하고, 여러 단어면 모두 들어간 일정만 (예: "불당" → "불당동", "남주임 불당")
+  const norm = (s) => s.replace(/\s+/g, '').toLowerCase();
+  const terms = q.split(/\s+/).filter(Boolean).map(norm);
+  return allEvents.list.filter((e) => {
+    const t = norm(e.title);
+    return terms.every((w) => t.includes(w));
+  });
 }
+
+let allEvents = null; // { at, list } — 검색용 전체 일정 제목 (10분 동안 다시 쓰기)
+const ALL_EVENTS_MS = 10 * 60 * 1000;
 
 export function visibleEvents(events, data) {
   return events.filter((e) => !isExcludedTitle(e.title) && !data.hiddenEvents?.[e.id]);
