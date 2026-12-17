@@ -60,6 +60,9 @@ export default function CalendarScreen({ monthParam }) {
               오늘
             </button>
           )}
+          <button className="icon-btn" aria-label="일정 검색" onClick={() => navigate('/search')}>
+            <Icon name="search" size={26} strokeWidth={1.9} />
+          </button>
           <button className="icon-btn" aria-label="착용샷 추가" onClick={() => openAddSheet()}>
             <Icon name="plus-square" size={28} strokeWidth={1.8} />
           </button>

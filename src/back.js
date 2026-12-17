@@ -65,7 +65,8 @@ function pushRoot(url) {
 export function initBack(onExitRequest) {
   exitHandler = onExitRequest;
   if (!history.state || history.state.ootdDepth === undefined) {
-    history.replaceState({ ootdDepth: 0, ootdBase: true }, '', location.href);
+    // 앱을 새로 켜면 항상 메인 달력(오늘이 있는 달)으로 시작한다
+    history.replaceState({ ootdDepth: 0, ootdBase: true }, '', location.pathname + location.search);
   }
   if (!HAS_CLOSE_WATCHER) {
     // 크롬은 사용자가 화면을 누르기 전에 쌓은 기록을 뒤로가기에서 건너뛰므로,

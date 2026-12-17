@@ -28,6 +28,7 @@ export function parseRoute(hash) {
   if (parts[0] === 'day' && isDateStr(parts[1])) return { name: 'day', date: parts[1], query };
   if (parts[0] === 'upload') return { name: 'upload', query };
   if (parts[0] === 'settings') return { name: 'settings', query };
+  if (parts[0] === 'search') return { name: 'search', query };
   return { name: 'calendar', query };
 }
 
@@ -49,6 +50,21 @@ export function navigate(to, { replace = false } = {}) {
     }
     window.dispatchEvent(new Event(EVT));
   });
+}
+
+// 메인 달력(오늘이 있는 달)으로 돌아간다. 쌓인 화면 기록도 함께 정리한다.
+export function goHome() {
+  const depth = history.state?.ootdDepth || 0;
+  if (depth > 0) {
+    const onPop = () => {
+      window.removeEventListener('popstate', onPop);
+      navigate('/', { replace: true });
+    };
+    window.addEventListener('popstate', onPop);
+    history.go(-depth);
+  } else {
+    navigate('/', { replace: true });
+  }
 }
 
 export function goBack(fallback = '/') {

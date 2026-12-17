@@ -107,7 +107,7 @@ export function ConnectBanner() {
   const { connecting } = useStore();
   return (
     <div className="connect-banner">
-      <span>사진을 불러오려면 구글 연결이 필요해요</span>
+      <span>구글 연결이 끊겼어요</span>
       <button onClick={() => connect()} disabled={connecting}>
         {connecting ? '연결 중…' : '다시 연결'}
       </button>

@@ -7,10 +7,10 @@ import { DriveError } from './lib/drive.js';
 import { makePhotoVersions } from './lib/image.js';
 import { putPhoto, forgetPhoto, setPhotoLoader, clearPhotoCache } from './lib/photo-cache.js';
 import { fetchWeather, FORECAST_DAYS_AHEAD } from './lib/weather.js';
-import { todayStr, daysBetween } from './lib/dates.js';
+import { todayStr, daysBetween, addDays } from './lib/dates.js';
 import { cachedHolidays, needsRefresh, refreshHolidays } from './lib/holidays.js';
 import { hasCalendarAccess } from './lib/google-auth.js';
-import { fetchDayEvents, CalendarError } from './lib/calendar.js';
+import { fetchDayEvents, searchEvents as searchCalendarEvents, CalendarError } from './lib/calendar.js';
 import { isExcludedTitle } from './lib/event-filter.js';
 import { parseSamsungWeightCsv, mergeWeights } from './lib/weights.js';
 
@@ -28,6 +28,7 @@ let state = {
   addSheet: null,
   exitPrompt: false,
   photoAuthNeeded: false, // 아직 폰에 없는 사진을 불러오려는데 연결이 끊겨 있음
+  connectFailed: false, // 자동 연결(또는 버튼 연결)에 실패함
   holidays: cachedHolidays(), // { 'YYYY-MM-DD': '설날' }
 };
 const listeners = new Set();
@@ -207,21 +208,45 @@ export async function startApp() {
 }
 
 // 버튼을 누른 직후에 불러야 한다 (구글 로그인 창이 뜰 수 있음)
-export async function connect() {
-  if (state.connecting) return false;
-  setState({ connecting: true, error: null });
-  try {
-    await requestToken();
-    await syncFromBackend();
-    return true;
-  } catch (e) {
-    const msg = friendlyError(e);
-    setState({ error: msg });
-    if (state.phase === 'ready') showToast(msg);
-    return false;
-  } finally {
-    setState({ connecting: false });
-  }
+// 이미 연결 중이면 같은 결과를 기다린다 (자동 연결과 버튼이 겹쳐도 한 번만 로그인)
+let connectPromise = null;
+export function connect() {
+  if (connectPromise) return connectPromise;
+  connectPromise = (async () => {
+    setState({ connecting: true, error: null });
+    try {
+      await requestToken(); // 버튼을 누른 직후 바로 호출돼야 로그인 창이 막히지 않는다
+      await syncFromBackend();
+      setState({ connectFailed: false });
+      return true;
+    } catch (e) {
+      const msg = friendlyError(e);
+      setState({ error: msg, connectFailed: true });
+      if (state.phase === 'ready') showToast(msg);
+      return false;
+    } finally {
+      setState({ connecting: false });
+      connectPromise = null;
+    }
+  })();
+  return connectPromise;
+}
+
+// 구글 로그인은 1시간마다 만료된다. 로그인 창은 화면을 누를 때만 띄울 수 있어서,
+// 앱을 연 뒤 처음 화면을 누를 때 자동으로 다시 연결한다. (실패하면 달력 위에 '다시 연결' 띠)
+export function initAutoConnect() {
+  window.addEventListener(
+    'pointerup',
+    () => {
+      if (state.demo || state.phase !== 'ready' || state.connected || connectPromise) return;
+      if (getValidToken()) {
+        syncFromBackend().catch(() => {});
+        return;
+      }
+      connect();
+    },
+    true,
+  );
 }
 
 // 저장이 필요한 동작 전에 버튼 클릭에서 부른다. 연결돼 있으면 바로 true.
@@ -468,6 +493,22 @@ export async function loadDayEvents(date, { fresh = false } = {}) {
   }
   eventCache.set(date, { at: Date.now(), events });
   return events;
+}
+
+// 일정 검색 (전체 기간). 연결이 안 돼 있으면 AuthError / CalendarError
+export async function searchCalendar(query) {
+  const q = query.trim();
+  if (!q) return [];
+  if (state.demo) {
+    await new Promise((r) => setTimeout(r, 250));
+    const dates = [...new Set(Object.values(state.data.photos).map((p) => p.date))].sort().reverse();
+    return dates
+      .filter((_, i) => i % 3 === 0)
+      .map((date, i) => ({ id: `demo-s${i}`, title: i % 2 ? `6시 ${q}` : `${q} (데모)`, date }))
+      .concat([{ id: 'demo-old', title: `작년 ${q}`, date: '2025-12-12' }]);
+  }
+  if (!hasCalendarAccess()) throw new AuthError('need_calendar');
+  return searchCalendarEvents(q, addDays(todayStr(), 366));
 }
 
 export function visibleEvents(events, data) {

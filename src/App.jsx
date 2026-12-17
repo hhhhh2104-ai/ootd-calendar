@@ -8,6 +8,7 @@ import DayDetailScreen from './screens/DayDetailScreen.jsx';
 import UploadScreen from './screens/UploadScreen.jsx';
 import SettingsScreen from './screens/SettingsScreen.jsx';
 import WelcomeScreen from './screens/WelcomeScreen.jsx';
+import SearchScreen from './screens/SearchScreen.jsx';
 
 export default function App() {
   const s = useStore();
@@ -40,16 +41,19 @@ export default function App() {
     screen = <UploadScreen />;
   } else if (route.name === 'settings') {
     screen = <SettingsScreen />;
+  } else if (route.name === 'search') {
+    screen = <SearchScreen />;
   } else {
     screen = <CalendarScreen monthParam={route.query.m} />;
   }
 
   return (
     <div className="app">
-      {/* 구글 로그인은 1시간마다 만료된다. 평소에는 저장된 기록·사진으로 보여주고,
-          연결이 꼭 필요할 때(아직 안 받은 사진을 불러올 때)만 띠를 띄운다.
-          사진 올리기·삭제 등은 버튼을 누를 때 자동으로 다시 연결한다. */}
-      {!s.connected && !s.demo && s.photoAuthNeeded && <ConnectBanner />}
+      {/* 구글 로그인은 1시간마다 만료된다. 앱을 연 뒤 처음 화면을 누를 때 자동으로 다시 연결하고,
+          그게 실패했거나 아직 안 받은 사진을 불러와야 할 때만 달력 위에 띠를 띄운다. */}
+      {!s.connected && !s.demo && (s.photoAuthNeeded || s.connectFailed) && route.name === 'calendar' && (
+        <ConnectBanner />
+      )}
       {screen}
       <BottomNav active={route.name} />
       <AddSheet />

@@ -72,7 +72,7 @@ function EventRow({ event, date }) {
 }
 
 function EventsPanel({ date }) {
-  const { data } = useStore();
+  const { data, connected } = useStore();
   const [st, setSt] = useState({ status: 'loading', events: [] });
 
   const load = async (fresh = false) => {
@@ -89,9 +89,10 @@ function EventsPanel({ date }) {
     }
   };
 
+  // 자동 연결이 끝나면(connected 가 바뀌면) 다시 불러온다
   useEffect(() => {
     load();
-  }, [date]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [date, connected]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const connectNow = async () => {
     if (await connectCalendar()) load(true);
