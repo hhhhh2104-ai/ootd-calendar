@@ -1,6 +1,7 @@
 // 삼성헬스 '개인 데이터 다운로드'의 몸무게 파일(com.samsung.health.weight.*.csv) 읽기
 // - 1행: 파일 정보, 2행: 열 이름 (버전에 따라 앞에 com.samsung.health.weight. 이 붙을 수 있음)
 // - start_time 은 UTC, time_offset(예: UTC+0900)으로 현지 날짜를 계산한다
+//   단, 예전 피쿡 앱(2018년)은 한국에서 재고도 UTC+0000 으로 적어서, 피쿡의 UTC+0000 은 한국 시각으로 본다
 // - 하루에 여러 번 잰 날(대부분 블루투스 재시도)은 그날 첫 측정값만 쓴다
 
 function splitCsv(line) {
@@ -41,6 +42,7 @@ export function parseSamsungWeightCsv(text) {
   const iw = header.indexOf('weight');
   const it = header.indexOf('start_time');
   const io = header.indexOf('time_offset');
+  const ip = header.indexOf('pkg_name');
 
   const byDay = {};
   for (const line of lines.slice(hi + 1)) {
@@ -49,7 +51,8 @@ export function parseSamsungWeightCsv(text) {
     const ts = r[it];
     if (!(kg > 0) || !ts) continue;
     const m = /UTC([+-])(\d{2})(\d{2})/.exec(io >= 0 ? r[io] || '' : '');
-    const offMin = m ? (m[1] === '+' ? 1 : -1) * (Number(m[2]) * 60 + Number(m[3])) : 540;
+    const wrongZone = m && m[2] + m[3] === '0000' && ip >= 0 && /picooc/i.test(r[ip] || '');
+    const offMin = m && !wrongZone ? (m[1] === '+' ? 1 : -1) * (Number(m[2]) * 60 + Number(m[3])) : 540;
     const utc = Date.parse(ts.trim().replace(' ', 'T') + 'Z');
     if (Number.isNaN(utc)) continue;
     const t = new Date(utc + offMin * 60000);
